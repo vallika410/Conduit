@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package conduit.ledger.v1;
+
+option go_package = "github.com/vallika410/conduit/internal/pb;pb";
+
+// LedgerService records transactions with double-entry style integrity.
+service LedgerService {
+  // Deposit credits an account.
+  rpc Deposit(DepositRequest) returns (Transaction);
+  // Withdraw debits an account.
+  rpc Withdraw(WithdrawRequest) returns (Transaction);
+  // Transfer moves funds between two accounts atomically.
+  rpc Transfer(TransferRequest) returns (Transaction);
+  // ListTransactions lists transactions touching an account.
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse);
+}
+
+enum TransactionType {
+  TRANSACTION_TYPE_UNSPECIFIED = 0;
+  TRANSACTION_TYPE_DEPOSIT = 1;
+  TRANSACTION_TYPE_WITHDRAW = 2;
+  TRANSACTION_TYPE_TRANSFER = 3;
+}
+
+// Transaction is a recorded ledger movement. For deposits the source account is
+// empty; for withdrawals the destination account is empty; for transfers both set.
+message Transaction {
+  string id = 1;
+  TransactionType type = 2;
+  string source_account_id = 3;
+  string dest_account_id = 4;
+  int64 amount = 5;
+  string currency = 6;
+  string created_at = 7;
+}
+
+message DepositRequest {
+  string account_id = 1;
+  int64 amount = 2;
+  string idempotency_key = 3;
+}
+
+message WithdrawRequest {
+  string account_id = 1;
+  int64 amount = 2;
+  string idempotency_key = 3;
+}
+
+message TransferRequest {
+  string source_account_id = 1;
+  string dest_account_id = 2;
+  int64 amount = 3;
+  string idempotency_key = 4;
+}
+
+message ListTransactionsRequest {
+  string account_id = 1;
+  int32 limit = 2;
+}
+
+message ListTransactionsResponse {
+  repeated Transaction transactions = 1;
+}

@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-service
+  namespace: conduit
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ledger-service
+  template:
+    metadata:
+      labels:
+        app: ledger-service
+    spec:
+      containers:
+        - name: ledger-service
+          image: conduit/ledger-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50052
+          env:
+            - name: LEDGER_GRPC_ADDR
+              value: ":50052"
+            - name: LEDGER_DB_DSN
+              value: "postgres://conduit:conduit@postgres:5432/ledger?sslmode=disable"
+            - name: ACCOUNT_GRPC_TARGET
+              value: "account-service:50051"
+            - name: REDIS_ADDR
+              value: "redis:6379"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger-service
+  namespace: conduit
+spec:
+  selector:
+    app: ledger-service
+  ports:
+    - port: 50052
+      targetPort: 50052

@@ -1,0 +1,89 @@
+# conduit local stack: postgres + redis + 3 Go services.
+# Only the gateway is published to the host (port 8080). Postgres and Redis stay
+# on the internal compose network.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: conduit
+      POSTGRES_PASSWORD: conduit
+      POSTGRES_DB: conduit
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conduit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [conduit]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [conduit]
+
+  account-service:
+    build:
+      context: .
+      dockerfile: cmd/account-service/Dockerfile
+    environment:
+      ACCOUNT_GRPC_ADDR: ":50051"
+      ACCOUNT_DB_DSN: "postgres://conduit:conduit@postgres:5432/accounts?sslmode=disable"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [conduit]
+
+  ledger-service:
+    build:
+      context: .
+      dockerfile: cmd/ledger-service/Dockerfile
+    environment:
+      LEDGER_GRPC_ADDR: ":50052"
+      LEDGER_DB_DSN: "postgres://conduit:conduit@postgres:5432/ledger?sslmode=disable"
+      ACCOUNT_GRPC_TARGET: "account-service:50051"
+      REDIS_ADDR: "redis:6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+    networks: [conduit]
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: cmd/api-gateway/Dockerfile
+    environment:
+      GATEWAY_HTTP_ADDR: ":8080"
+      GATEWAY_DB_DSN: "postgres://conduit:conduit@postgres:5432/users?sslmode=disable"
+      ACCOUNT_GRPC_TARGET: "account-service:50051"
+      LEDGER_GRPC_TARGET: "ledger-service:50052"
+      JWT_SECRET: "dev-secret-change-me"
+      JWT_TTL: "24h"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+      ledger-service:
+        condition: service_started
+    networks: [conduit]
+
+volumes:
+  pgdata:
+
+networks:
+  conduit:
+    driver: bridge

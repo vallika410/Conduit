@@ -1,0 +1,19 @@
+# Binaries
+/out/
+*.exe
+account-service
+ledger-service
+api-gateway
+
+# Env
+.env
+
+# Go
+*.test
+*.out
+coverage.txt
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

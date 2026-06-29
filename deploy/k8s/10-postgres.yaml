@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: conduit
+data:
+  init-db.sql: |
+    CREATE DATABASE accounts;
+    CREATE DATABASE ledger;
+    CREATE DATABASE users;
+    GRANT ALL PRIVILEGES ON DATABASE accounts TO conduit;
+    GRANT ALL PRIVILEGES ON DATABASE ledger TO conduit;
+    GRANT ALL PRIVILEGES ON DATABASE users TO conduit;
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: conduit
+type: Opaque
+stringData:
+  POSTGRES_USER: conduit
+  POSTGRES_PASSWORD: conduit
+  POSTGRES_DB: conduit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: conduit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "conduit"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: conduit
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account-service
+  namespace: conduit
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: account-service
+  template:
+    metadata:
+      labels:
+        app: account-service
+    spec:
+      containers:
+        - name: account-service
+          image: conduit/account-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50051
+          env:
+            - name: ACCOUNT_GRPC_ADDR
+              value: ":50051"
+            - name: ACCOUNT_DB_DSN
+              value: "postgres://conduit:conduit@postgres:5432/accounts?sslmode=disable"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: account-service
+  namespace: conduit
+spec:
+  selector:
+    app: account-service
+  ports:
+    - port: 50051
+      targetPort: 50051

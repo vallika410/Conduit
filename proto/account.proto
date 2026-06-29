@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package conduit.account.v1;
+
+option go_package = "github.com/vallika410/conduit/internal/pb;pb";
+
+// AccountService manages users' accounts and balances.
+service AccountService {
+  // CreateAccount creates a new account for a user with an optional opening balance.
+  rpc CreateAccount(CreateAccountRequest) returns (Account);
+  // GetAccount fetches a single account by id.
+  rpc GetAccount(GetAccountRequest) returns (Account);
+  // ListAccounts lists all accounts owned by a user.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  // AdjustBalance atomically applies a signed delta (in minor units) to an account.
+  // It is used by the ledger-service when posting transactions.
+  rpc AdjustBalance(AdjustBalanceRequest) returns (Account);
+}
+
+// Account is a single ledger account. Balance is stored in minor units (e.g. cents).
+message Account {
+  string id = 1;
+  string user_id = 2;
+  string currency = 3;
+  int64 balance = 4;
+  string created_at = 5;
+}
+
+message CreateAccountRequest {
+  string user_id = 1;
+  string currency = 2;
+  int64 opening_balance = 3;
+}
+
+message GetAccountRequest {
+  string id = 1;
+}
+
+message ListAccountsRequest {
+  string user_id = 1;
+}
+
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+}
+
+message AdjustBalanceRequest {
+  string account_id = 1;
+  // delta may be negative (debit) or positive (credit), in minor units.
+  int64 delta = 2;
+  // allow_negative permits the resulting balance to go below zero.
+  bool allow_negative = 3;
+}
