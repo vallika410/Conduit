@@ -1,9 +1,9 @@
-# Binaries
+# Binaries (compiled output at repo root only — not the cmd/* source dirs)
 /out/
 *.exe
-account-service
-ledger-service
-api-gateway
+/account-service
+/ledger-service
+/api-gateway
 
 # Env
 .env
